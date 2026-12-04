@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Course;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Gate;
 
 class CourseController extends Controller
 {
@@ -27,10 +28,21 @@ class CourseController extends Controller
         ];
     }
 
-    // Display all courses
+    // Check whether the logged-in user is allowed to manage the course
+    private function checkOwnership(Course $course): void
+    {
+        Gate::authorize('manage-course', $course);
+    }
+
+    // Display courses
+    // Admin sees all courses; normal users see only their own courses
     public function index()
     {
-        $courses = Course::latest()->get();
+        if (auth()->user()->isAdmin()) {
+            $courses = Course::latest()->get();
+        } else {
+            $courses = auth()->user()->courses()->latest()->get();
+        }
 
         return view('courses.index', compact('courses'));
     }
@@ -41,12 +53,12 @@ class CourseController extends Controller
         return view('courses.create');
     }
 
-    // Store a new course
+    // Store a new course under the logged-in user
     public function store(Request $request)
     {
         $validatedData = $request->validate($this->rules());
 
-        Course::create($validatedData);
+        auth()->user()->courses()->create($validatedData);
 
         return redirect()
             ->route('courses.index')
@@ -56,18 +68,24 @@ class CourseController extends Controller
     // Display one course
     public function show(Course $course)
     {
+        $this->checkOwnership($course);
+
         return view('courses.show', compact('course'));
     }
 
     // Display edit form
     public function edit(Course $course)
     {
+        $this->checkOwnership($course);
+
         return view('courses.edit', compact('course'));
     }
 
     // Update course
     public function update(Request $request, Course $course)
     {
+        $this->checkOwnership($course);
+
         $validatedData = $request->validate($this->rules($course));
 
         $course->update($validatedData);
@@ -80,6 +98,8 @@ class CourseController extends Controller
     // Delete course
     public function destroy(Course $course)
     {
+        $this->checkOwnership($course);
+
         $course->delete();
 
         return redirect()

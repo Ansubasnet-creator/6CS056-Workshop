@@ -1,13 +1,40 @@
 
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\CourseController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentController;
+use Illuminate\Support\Facades\Route;
 
+// Welcome page
 Route::get('/', function () {
-    return redirect()->route('students.index');
+    return view('welcome');
 });
 
-Route::resource('students', StudentController::class);
-Route::resource('courses', CourseController::class);
+// Dashboard
+Route::get('/dashboard', function () {
+    return view('dashboard');
+})->middleware(['auth', 'verified'])->name('dashboard');
+
+// Routes accessible only to logged-in users
+Route::middleware('auth')->group(function () {
+
+    // Student CRUD
+    Route::resource('students', StudentController::class);
+
+    // Course CRUD
+    Route::resource('courses', CourseController::class);
+
+    // Profile routes
+    Route::get('/profile', [ProfileController::class, 'edit'])
+        ->name('profile.edit');
+
+    Route::patch('/profile', [ProfileController::class, 'update'])
+        ->name('profile.update');
+
+    Route::delete('/profile', [ProfileController::class, 'destroy'])
+        ->name('profile.destroy');
+});
+
+// Authentication routes
+require __DIR__.'/auth.php';
