@@ -100,13 +100,8 @@
             const nextButton = document.querySelector('#student-next');
             const pageLabel = document.querySelector('#student-page');
 
-            // Disable Previous on the first page
             previousButton.disabled = currentStudentPage === 1;
-
-            // Disable Next on the last page
             nextButton.disabled = currentStudentPage >= lastStudentPage;
-
-            // Display the current page
             pageLabel.textContent = `Page ${currentStudentPage}`;
         }
 
@@ -116,7 +111,6 @@
 
             const params = new URLSearchParams({ search: search, page: page });
 
-            // Abort the previous request, then create a new controller
             if (studentController) {
                 studentController.abort();
             }
@@ -141,7 +135,6 @@
 
                 updateStudentPagination(currentStudentPage, lastStudentPage);
             } catch (error) {
-                // A cancelled request is expected, not a real failure
                 if (error.name === 'AbortError') {
                     return;
                 }
@@ -154,26 +147,22 @@
             }
         }
 
-        // Initial page load: fetch the first page
         document.addEventListener('DOMContentLoaded', function () {
             loadStudents(1);
         });
 
-        // Next button
         document.querySelector('#student-next').addEventListener('click', function () {
             if (currentStudentPage < lastStudentPage) {
                 loadStudents(currentStudentPage + 1);
             }
         });
 
-        // Previous button
         document.querySelector('#student-previous').addEventListener('click', function () {
             if (currentStudentPage > 1) {
                 loadStudents(currentStudentPage - 1);
             }
         });
 
-        // Debounced search, always starting from page 1
         document.querySelector('#student-search').addEventListener('input', function () {
             clearTimeout(studentSearchTimeout);
 
