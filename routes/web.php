@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\CourseController;
@@ -19,8 +18,16 @@ Route::get('/dashboard', function () {
 // Routes accessible only to logged-in users
 Route::middleware('auth')->group(function () {
 
+    // Student data (JSON) - must be BEFORE the resource route
+    Route::get('/students/data', [StudentController::class, 'data'])
+        ->name('students.data');
+
     // Student CRUD
     Route::resource('students', StudentController::class);
+
+    // Course search - must be BEFORE the resource route
+    Route::get('courses/search', [CourseController::class, 'search'])
+        ->name('courses.search');
 
     // Course CRUD
     Route::resource('courses', CourseController::class);

@@ -27,12 +27,43 @@ class StudentController extends Controller
         ];
     }
 
-    // Display all students
+    // Only returns the page; students are loaded later with Fetch
     public function index()
     {
-        $students = Student::latest()->get();
+        return view('students.index');
+    }
 
-        return view('students.index', compact('students'));
+    // Returns one page of students as JSON (supports search)
+    public function data(Request $request)
+    {
+        // Search term and requested page
+        $search = trim($request->query('search', ''));
+        $page = max((int) $request->query('page', 1), 1);
+        $perPage = 10;
+
+        $query = Student::query();
+
+        // Apply the search condition if a term exists
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                  ->orWhere('email', 'like', '%' . $search . '%');
+            });
+        }
+
+        // Count BEFORE skip/take so last_page is correct
+        $total = $query->count();
+
+        $students = $query->latest()
+            ->skip(($page - 1) * $perPage)
+            ->take($perPage)
+            ->get();
+
+        return response()->json([
+            'students' => $students,
+            'current_page' => $page,
+            'last_page' => max((int) ceil($total / $perPage), 1),
+        ]);
     }
 
     // Display registration form
