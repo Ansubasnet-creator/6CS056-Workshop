@@ -1,19 +1,19 @@
-<x-layouts.app title="Students">
+<x-layouts.app title="Courses">
     <div class="card">
-        <h1>Student Management System</h1>
+        <h1>Course Management System</h1>
 
-        <p>Manage all registered students here.</p>
+        <p>Manage all available courses here.</p>
 
-        <a href="{{ route('students.create') }}" class="btn btn-primary">
-            + Add New Student
+        <a href="{{ route('courses.create') }}" class="btn btn-primary">
+            + Add New Course
         </a>
 
         <div class="form-group">
-            <label for="student-search">Search Students</label>
+            <label for="course-search">Search Courses</label>
             <input
                 type="search"
-                id="student-search"
-                placeholder="Search students..."
+                id="course-search"
+                placeholder="Search by course name..."
             >
         </div>
 
@@ -21,37 +21,58 @@
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Phone</th>
+                    <th>Course Name</th>
+                    <th>Duration</th>
+                    <th>Fee</th>
+                    <th>Difficulty</th>
+                    <th>Status</th>
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody id="student-table-body">
-                {{-- Students will be loaded using Fetch API --}}
+
+            <tbody id="course-results">
+                @forelse ($courses as $course)
+                    <tr>
+                        <td>{{ $course->id }}</td>
+                        <td>{{ $course->name }}</td>
+                        <td>{{ $course->duration }} Weeks</td>
+                        <td>Rs. {{ number_format($course->fee, 2) }}</td>
+                        <td>{{ $course->difficulty }}</td>
+                        <td>
+                            {{ $course->is_active ? 'Active' : 'Inactive' }}
+                        </td>
+                        <td>
+                            <a href="{{ route('courses.show', $course) }}"
+                               class="btn btn-primary">
+                                View
+                            </a>
+
+                            <a href="{{ route('courses.edit', $course) }}"
+                               class="btn btn-success">
+                                Edit
+                            </a>
+
+                            <x-delete-form
+                                :action="route('courses.destroy', $course)"
+                            />
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="7">No courses found.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
-
-        <div id="student-pagination">
-            <button type="button" id="student-previous" class="btn" disabled>
-                Previous
-            </button>
-
-            <span id="student-page">Page 1</span>
-
-            <button type="button" id="student-next" class="btn">
-                Next
-            </button>
-        </div>
     </div>
 
     <script>
+        const searchInput = document.querySelector('#course-search');
+        const courseResults = document.querySelector('#course-results');
         const csrfToken = '{{ csrf_token() }}';
 
-        let currentStudentPage = 1;
-        let lastStudentPage = 1;
-        let studentController = null;
-        let studentSearchTimeout;
+        let searchTimeout;
+        let courseController = null;
 
         function escapeHtml(value) {
             const div = document.createElement('div');
@@ -59,66 +80,18 @@
             return div.innerHTML;
         }
 
-        function renderStudents(data) {
-            if (data.students.length === 0) {
-                return `
-                    <tr>
-                        <td colspan="5">No students found.</td>
-                    </tr>
-                `;
+        async function searchCourses(search) {
+            // Abort the previous request so old responses can't overwrite new ones
+            if (courseController) {
+                courseController.abort();
             }
+            courseController = new AbortController();
 
-            let studentTableRows = '';
-
-            data.students.forEach(student => {
-                studentTableRows += `
-                    <tr>
-                        <td>${student.id}</td>
-                        <td>${escapeHtml(student.name)}</td>
-                        <td>${escapeHtml(student.email)}</td>
-                        <td>${escapeHtml(student.phone)}</td>
-                        <td>
-                            <a href="/students/${student.id}" class="btn btn-primary">View</a>
-                            <a href="/students/${student.id}/edit" class="btn btn-success">Edit</a>
-                            <form action="/students/${student.id}" method="POST"
-                                  style="display:inline"
-                                  onsubmit="return confirm('Are you sure you want to delete this record?')">
-                                <input type="hidden" name="_token" value="${csrfToken}" autocomplete="off">
-                                <input type="hidden" name="_method" value="DELETE">
-                                <button type="submit" class="btn">Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-                `;
-            });
-
-            return studentTableRows;
-        }
-
-        function updateStudentPagination(currentStudentPage, lastStudentPage) {
-            const previousButton = document.querySelector('#student-previous');
-            const nextButton = document.querySelector('#student-next');
-            const pageLabel = document.querySelector('#student-page');
-
-            previousButton.disabled = currentStudentPage === 1;
-            nextButton.disabled = currentStudentPage >= lastStudentPage;
-            pageLabel.textContent = `Page ${currentStudentPage}`;
-        }
-
-        async function loadStudents(page = 1) {
-            const tableBody = document.querySelector('#student-table-body');
-            const search = document.querySelector('#student-search').value;
-
-            const params = new URLSearchParams({ search: search, page: page });
-
-            if (studentController) {
-                studentController.abort();
-            }
-            studentController = new AbortController();
+            const params = new URLSearchParams({ search: search });
 
             try {
-                const response = await fetch(`/students/data?${params}`, {
-                    signal: studentController.signal,
+                const response = await fetch(`/courses/search?${params}`, {
+                    signal: courseController.signal,
                     headers: { 'Accept': 'application/json' }
                 });
 
@@ -126,49 +99,57 @@
                     throw new Error(`Server error: ${response.status}`);
                 }
 
-                const data = await response.json();
+                const courses = await response.json();
 
-                tableBody.innerHTML = renderStudents(data);
+                if (courses.length === 0) {
+                    courseResults.innerHTML =
+                        '<tr><td colspan="7">No courses found.</td></tr>';
+                    return;
+                }
 
-                currentStudentPage = data.current_page;
-                lastStudentPage = data.last_page;
-
-                updateStudentPagination(currentStudentPage, lastStudentPage);
+                courseResults.innerHTML = courses.map(buildTableRow).join('');
             } catch (error) {
+                // A cancelled request is expected, not a real failure
                 if (error.name === 'AbortError') {
                     return;
                 }
 
-                tableBody.innerHTML = `
-                    <tr>
-                        <td colspan="5">Failed to load students. Please try again.</td>
-                    </tr>
-                `;
+                courseResults.innerHTML =
+                    '<tr><td colspan="7">Something went wrong. Please try again.</td></tr>';
             }
         }
 
-        document.addEventListener('DOMContentLoaded', function () {
-            loadStudents(1);
-        });
+        // Debounce: wait until the user stops typing
+        searchInput.addEventListener('input', function () {
+            clearTimeout(searchTimeout);
 
-        document.querySelector('#student-next').addEventListener('click', function () {
-            if (currentStudentPage < lastStudentPage) {
-                loadStudents(currentStudentPage + 1);
-            }
-        });
-
-        document.querySelector('#student-previous').addEventListener('click', function () {
-            if (currentStudentPage > 1) {
-                loadStudents(currentStudentPage - 1);
-            }
-        });
-
-        document.querySelector('#student-search').addEventListener('input', function () {
-            clearTimeout(studentSearchTimeout);
-
-            studentSearchTimeout = setTimeout(() => {
-                loadStudents(1);
+            searchTimeout = setTimeout(() => {
+                searchCourses(this.value);
             }, 300);
         });
+
+        function buildTableRow(course) {
+            return `
+                <tr>
+                    <td>${course.id}</td>
+                    <td>${escapeHtml(course.name)}</td>
+                    <td>${course.duration} Weeks</td>
+                    <td>Rs. ${Number(course.fee).toFixed(2)}</td>
+                    <td>${escapeHtml(course.difficulty)}</td>
+                    <td>${course.is_active ? 'Active' : 'Inactive'}</td>
+                    <td>
+                        <a href="/courses/${course.id}" class="btn btn-primary">View</a>
+                        <a href="/courses/${course.id}/edit" class="btn btn-success">Edit</a>
+                        <form action="/courses/${course.id}" method="POST"
+                              style="display:inline"
+                              onsubmit="return confirm('Are you sure you want to delete this record?')">
+                            <input type="hidden" name="_token" value="${csrfToken}" autocomplete="off">
+                            <input type="hidden" name="_method" value="DELETE">
+                            <button type="submit" class="btn">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            `;
+        }
     </script>
 </x-layouts.app>

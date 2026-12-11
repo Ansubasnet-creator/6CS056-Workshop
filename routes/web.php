@@ -3,16 +3,43 @@
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentController;
+use App\Models\Course;
+use App\Models\Student;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
-// Welcome page
+// Skip the welcome page: go straight to the app
 Route::get('/', function () {
-    return view('welcome');
+    return auth()->check()
+        ? redirect()->route('dashboard')
+        : redirect()->route('login');
 });
 
-// Dashboard
+// Dashboard: admin sees system-wide stats, normal users see their own courses
 Route::get('/dashboard', function () {
-    return view('dashboard');
+    $user = auth()->user();
+
+    if ($user->isAdmin()) {
+        $stats = [
+            'Total Courses'  => Course::count(),
+            'Active Courses' => Course::where('is_active', true)->count(),
+            'Total Students' => Student::count(),
+            'Total Users'    => User::count(),
+        ];
+        $recentCourses = Course::latest()->take(5)->get();
+    } else {
+        $stats = [
+            'My Courses'     => $user->courses()->count(),
+            'Active Courses' => $user->courses()->where('is_active', true)->count(),
+        ];
+        $recentCourses = $user->courses()->latest()->take(5)->get();
+    }
+
+    return view('dashboard', [
+        'isAdmin'       => $user->isAdmin(),
+        'stats'         => $stats,
+        'recentCourses' => $recentCourses,
+    ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 // Routes accessible only to logged-in users
